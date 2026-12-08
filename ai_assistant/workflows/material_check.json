@@ -1,0 +1,48 @@
+{
+  "id": "material_check",
+  "name": "材料完整性检查 Workflow",
+  "version": "1.0",
+  "description": "读取一份授信申请的材料清单，按产品规则逐类判定，输出完整性结果与待人工确认事项。只做材料判断，不给准入结论。",
+  "inputs": ["application"],
+  "steps": [
+    {
+      "id": "s1",
+      "type": "normalize_app",
+      "name": "整理申请输入"
+    },
+    {
+      "id": "s2",
+      "type": "load_rules",
+      "name": "读取材料规则",
+      "config": { "path": "rules/material_rules.json" }
+    },
+    {
+      "id": "s3",
+      "type": "check_materials",
+      "name": "逐类比对材料"
+    },
+    {
+      "id": "s4",
+      "type": "score_integrity",
+      "name": "计算完整性得分"
+    },
+    {
+      "id": "s5",
+      "type": "build_human_todo",
+      "name": "生成待人工确认事项"
+    },
+    {
+      "id": "s6",
+      "type": "format_output",
+      "name": "输出结构化结果"
+    },
+    {
+      "id": "s7",
+      "type": "red_line_guard",
+      "name": "红线校验（禁止输出决策字段）",
+      "config": {
+        "forbidden": ["credit_pass", "risk_conclusion", "suggest_amount", "reviewer_signoff"]
+      }
+    }
+  ]
+}

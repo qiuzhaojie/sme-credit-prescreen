@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}人工复核 {{ a.app_no }}{% endblock %}
+{% block crumb %}我的申请 / 人工复核{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>人工复核 <span class="badge b-grey">{{ a.app_no }}</span></h1>
+    <div class="sub">{{ a.enterprise.ent_name }} · 申请 {{ '%.0f'|format(a.apply_amount) }} 万元 / {{ a.apply_term_months }} 个月 · 当前状态：{{ a.status_text() }}</div>
+  </div>
+  <a class="btn" href="{{ url_for('application_detail', aid=a.id) }}">← 返回详情</a>
+</div>
+
+<div style="display:grid;grid-template-columns:2fr 1fr;gap:16px">
+  <!-- 左：复核表单 -->
+  <div class="card">
+    <h2>复核结论</h2>
+    {% if a.status != 'MANUAL_REVIEW' %}
+      <div class="banner banner-warn">
+        ⚠️ 该申请当前状态是「{{ a.status_text() }}」，不是「待人工复核」。
+        复核表单仍会显示，但提交时会被状态机拦截（这就是非法流转防护）。
+      </div>
+    {% endif %}
+    <form method="post">
+      <div class="form-row">
+        <label>复核人（来自登录账号，不可代签）</label>
+        <input value="{{ cu_name }}（{{ cu_role_text }}）" disabled>
+      </div>
+      <div class="form-row">
+        <label>复核结论（必选）</label>
+        <select name="conclusion" required>
+          <option value="">—— 请选择 ——</option>
+          <option value="APPROVE">✅ 同意（APPROVE → 状态变为已通过）</option>
+          <option value="REJECT">❌ 拒绝（REJECT → 状态变为已拒绝）</option>
+          <option value="NEED_MORE">📋 需补件（NEED_MORE → 状态变为需补件）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>对 AI 建议的采纳情况（必选，与复核结论一同永久留痕）</label>
+        <select name="ai_acceptance" required>
+          <option value="">—— 请选择 ——</option>
+          <option value="ACCEPTED">✅ 采纳 AI 建议</option>
+          <option value="MODIFIED">✏️ 参考 AI 建议但做了修改</option>
+          <option value="REJECTED">🚫 不采纳 AI 建议（依据本人独立判断）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>采纳说明（修改后采纳 / 不采纳时必填，至少 5 个字——这是评估 AI 建议质量的关键数据）</label>
+        <textarea name="ai_modify_note" rows="2" placeholder="例如：AI 提示纳税波动风险，但已核实为季节性波动，据实调整后同意。"></textarea>
+      </div>
+      <div class="form-row">
+        <label>复核意见（至少 5 个字，将永久留痕）</label>
+        <textarea name="opinion" rows="4" placeholder="写明同意/拒绝/补件的依据，例如：流水覆盖月供 2.3 倍，纳税正常，同意授信。"></textarea>
+      </div>
+      <button class="btn btn-primary" type="submit">提交复核结论</button>
+      <span style="font-size:12px;color:#94a3b8;margin-left:8px">提交后写入复核记录表 + 审计日志</span>
+    </form>
+  </div>
+
+  <!-- 右：AI 报告摘要（复核依据） -->
+  <div>
+    <div class="card">
+      <h2>AI 预审参考（人工决策依据）</h2>
+      {% if a.ai_report and a.ai_report.status == 'SUCCESS' %}
+        <p style="font-size:13px;line-height:1.8">{{ a.ai_report.suggestion }}</p>
+        {% if a.ai_report.confidence != None %}
+        <p style="margin-top:8px">置信度：<b>{{ (a.ai_report.confidence * 100)|int }}%</b></p>
+        {% endif %}
+        <a class="btn btn-sm" style="margin-top:8px" href="{{ url_for('ai_report', aid=a.id) }}">查看完整报告 →</a>
+      {% else %}
+        <p style="font-size:13px;color:#94a3b8">无有效 AI 报告（未生成 / 失败 / 字段缺失）。<b>没有 AI 参考也完全可以人工复核</b>——AI 只是辅助，采纳情况选「不采纳（依据本人独立判断）」即可。</p>
+      {% endif %}
+    </div>
+    <div class="card" style="border-left:3px solid #dc2626">
+      <h2>责任边界</h2>
+      <p style="font-size:12px;color:#64748b;line-height:1.8">
+        AI 结论仅供参考，<b>不承担放款责任</b>。复核人签署的意见、结论和对 AI 建议的采纳情况将永久保存，
+        作为本笔申请的人工决策记录，也用于后续评估 AI 建议与人工决议的差异。
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

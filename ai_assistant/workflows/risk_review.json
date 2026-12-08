@@ -1,0 +1,53 @@
+{
+  "id": "risk_review",
+  "name": "AI 风险预审 Workflow",
+  "version": "1.0",
+  "description": "对一份授信申请做风险预审：硬规则判确定项（金额/期限/行业/产品匹配/材料缺口），模型只负责把信号整理成文字，输出风险提示与待人工确认事项。不给综合风险结论、不给建议额度。",
+  "inputs": ["application"],
+  "steps": [
+    {
+      "id": "s1",
+      "type": "normalize_risk_input",
+      "name": "整理申请与企业输入"
+    },
+    {
+      "id": "s2",
+      "type": "load_risk_rules",
+      "name": "读取风险规则",
+      "config": { "path": "rules/risk_rules.json" }
+    },
+    {
+      "id": "s3",
+      "type": "rule_checks",
+      "name": "硬规则判定（金额/期限/行业）"
+    },
+    {
+      "id": "s4",
+      "type": "policy_match",
+      "name": "产品匹配判断"
+    },
+    {
+      "id": "s5",
+      "type": "collect_signals",
+      "name": "汇总风险信号（规则 + Mock 样例）"
+    },
+    {
+      "id": "s6",
+      "type": "score_confidence",
+      "name": "计算置信度与人工触发项"
+    },
+    {
+      "id": "s7",
+      "type": "format_risk_output",
+      "name": "输出结构化结果"
+    },
+    {
+      "id": "s8",
+      "type": "red_line_guard",
+      "name": "红线校验（禁止输出决策字段）",
+      "config": {
+        "forbidden": ["credit_pass", "risk_conclusion", "suggest_amount", "reviewer_signoff"]
+      }
+    }
+  ]
+}

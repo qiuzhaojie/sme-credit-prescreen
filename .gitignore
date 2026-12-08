@@ -1,0 +1,39 @@
+# Python 虚拟环境与字节码
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 测试与缓存产物
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+
+# 本地数据库与运行产物（演示数据可由 seed_data.py 重建）
+instance/
+*.db
+*.sqlite
+*.sqlite3
+
+# 环境变量与密钥（绝不入库）
+.env
+.env.*
+*.pem
+*.key
+
+# 编辑器与操作系统
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+*.swp
+*~

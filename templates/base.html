@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}授信智能预审{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- ============ 左侧深色导航（菜单按当前角色显隐） ============ -->
+<aside class="sidebar">
+  <div class="brand">授信智能预审<small>城商行普惠金融部</small></div>
+  <nav>
+    <div class="nav-group">业务办理</div>
+    <a href="{{ url_for('applications') }}" class="{{ 'on' if request.path == '/applications' or request.path.startswith('/applications/') }}">📋 我的申请</a>
+    {% if has_perm('customer.manage', cu_role) or cu_role %}
+    <a href="{{ url_for('customers') }}" class="{{ 'on' if request.path.startswith('/customers') }}">🏢 企业客户</a>
+    {% endif %}
+    <a href="{{ url_for('assistant') }}" class="{{ 'on' if request.path.startswith('/assistant') }}">🤖 智能助手</a>
+    {% if has_perm('audit.view', cu_role) %}
+    <div class="nav-group">管理</div>
+    <a href="{{ url_for('audit') }}" class="{{ 'on' if request.path.startswith('/audit') }}">📜 审计日志</a>
+    {% endif %}
+  </nav>
+  <div class="side-user">
+    {% if cu_name %}
+      {{ cu_name }}<small>{{ cu_role_text }}</small>
+      <a href="{{ url_for('logout') }}" style="display:block;margin-top:6px;font-size:12px;color:#fbbf24">退出登录 →</a>
+    {% else %}
+      未登录<small>请先登录</small>
+    {% endif %}
+  </div>
+</aside>
+
+<div class="wrap">
+  <!-- 顶栏：面包屑 + 当前用户 -->
+  <header class="topbar">
+    <div class="crumb">小微企业授信智能预审系统 / <b>{% block crumb %}工作台{% endblock %}</b></div>
+    <div class="who">
+      {% if cu_name %}<span>{{ cu_name }} · {{ cu_role_text }}</span><span class="avatar">{{ cu_name[0] }}</span>
+      {% else %}<span>未登录</span>{% endif %}
+    </div>
+  </header>
+
+  <!-- 操作结果提示条（flash 消息） -->
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flashes">
+        {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="container">
+  {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

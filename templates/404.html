@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}页面不存在{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="empty-state">
+    <div class="icon">🚧</div>
+    <h2 style="margin-bottom:8px">404 · 页面不存在</h2>
+    <p>你访问的申请或客户可能已被删除。<a href="{{ url_for('applications') }}">回到申请列表</a></p>
+  </div>
+</div>
+{% endblock %}

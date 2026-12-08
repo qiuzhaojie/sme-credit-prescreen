@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}申请详情 {{ a.app_no }}{% endblock %}
+{% block crumb %}我的申请 / {{ a.app_no }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ a.app_no }}
+      <span class="badge {% if a.status in ('AI_REVIEWING','AI_DONE') %}b-blue{% elif a.status=='MANUAL_REVIEW' %}b-amber{% elif a.status=='APPROVED' %}b-green{% elif a.status=='REJECTED' %}b-red{% else %}b-grey{% endif %}">{{ a.status_text() }}</span>
+    </h1>
+    <div class="sub">{{ a.enterprise.ent_name }} · 业务品种：小微信用贷（MVP）</div>
+  </div>
+  <div>
+    <a class="btn" href="{{ url_for('ai_report', aid=a.id) }}">🤖 AI 预审报告</a>
+    {% if a.status == 'MANUAL_REVIEW' and has_perm('review.submit', cu_role) %}
+      <a class="btn btn-primary" href="{{ url_for('review', aid=a.id) }}">✍️ 人工复核</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2">
+  <!-- 左：基本信息 + 材料 -->
+  <div>
+    <div class="card">
+      <h2>申请信息</h2>
+      <div class="kv">
+        <div class="k">申请编号</div><div class="v">{{ a.app_no }}</div>
+        <div class="k">企业名称</div><div class="v">{{ a.enterprise.ent_name }}</div>
+        <div class="k">法人代表</div><div class="v">{{ a.enterprise.legal_rep_name | sens if a.enterprise.legal_rep_name else '—' }}{% if not can_view_full %} <span style="color:#cbd5e1;font-size:12px">（已脱敏）</span>{% endif %}</div>
+        <div class="k">所属行业</div><div class="v">{{ a.enterprise.industry or '—' }}</div>
+        <div class="k">申请金额</div><div class="v">{{ '%.0f'|format(a.apply_amount) }} 万元</div>
+        <div class="k">申请期限</div><div class="v">{{ a.apply_term_months }} 个月</div>
+        <div class="k">贷款用途</div><div class="v">{{ a.purpose or '—' }}</div>
+        <div class="k">创建时间</div><div class="v">{{ a.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>材料清单（{{ materials|length }} 份）</h2>
+      {% if materials %}
+      <table class="tbl">
+        <thead><tr><th>材料类型</th><th>文件</th><th>核验结论</th><th>备注</th></tr></thead>
+        <tbody>
+          {% for m in materials %}
+          <tr>
+            <td><b>{{ m.material_type }}</b></td>
+            <td>{{ m.file_name or '—' }}</td>
+            <td>
+              {% if m.check_status == 'OK' %}<span class="m-ok">✓ 完整</span>
+              {% elif m.check_status == 'WARN' %}<span class="m-warn">⚠ 待补签</span>
+              {% else %}<span class="m-miss">✗ 缺失</span>{% endif %}
+            </td>
+            <td>{{ m.remark or '—' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="empty-state"><div class="icon">📎</div><p>该申请还没有登记任何材料</p></div>
+      {% endif %}
+    </div>
+
+    <!-- 助手建议（只读展示，不参与原有业务流程） -->
+    <div class="card">
+      <h2>🤖 助手建议</h2>
+      <p class="agent-hint">
+        由助手读取本申请的材料与风险数据后生成，只给建议、依据与置信度，<b>不下准入结论</b>。
+        卡片上的「回答置信度」表示依据覆盖度；正文中的「风险预审置信度」由规则推导，两者含义不同。
+      </p>
+      <div class="agent-bar">
+        <select id="agent-pick">
+          <option value="credit_assistant">授信助手（材料 + 风险 + 政策）</option>
+          <option value="risk_assistant">风控预审助手（只看预审结果）</option>
+        </select>
+        <button class="btn btn-primary btn-sm" id="agent-btn" onclick="askAssistant(this)">生成助手建议</button>
+      </div>
+      <div id="agent-result" class="agent-result"></div>
+    </div>
+
+    <!-- 非法流转演示（展示系统拦截能力） -->
+    <div class="demo-strip">
+      🧪 演示非法流转拦截：尝试把该申请直接改到
+      <form method="post" action="{{ url_for('illegal_demo', aid=a.id) }}" style="display:inline">
+        <input type="hidden" name="target" value="AI_REVIEWING">
+        <button class="btn btn-sm" type="submit">「AI 预审中」</button>
+      </form>
+      或
+      <form method="post" action="{{ url_for('illegal_demo', aid=a.id) }}" style="display:inline">
+        <input type="hidden" name="target" value="APPROVED">
+        <button class="btn btn-sm" type="submit">「已通过」</button>
+      </form>
+      —— 当前状态是「{{ a.status_text() }}」，不在允许清单里的流转会被拦截并留痕。
+    </div>
+  </div>
+
+  <!-- 右：状态操作 + 复核记录 + 审计日志 -->
+  <div>
+    <div class="card">
+      <h2>状态操作</h2>
+      <p style="font-size:13px;color:#64748b;margin-bottom:10px">
+        当前状态：<b>{{ a.status_text() }}</b>（{{ a.status }}）。允许的下一步：
+        {% set nxt = {'SUBMITTED':['AI_REVIEWING'],'AI_REVIEWING':['AI_DONE / NEED_MORE'],'AI_DONE':['MANUAL_REVIEW'],'MANUAL_REVIEW':['APPROVED / REJECTED / NEED_MORE'],'NEED_MORE':['SUBMITTED'],'APPROVED':[],'REJECTED':[]}[a.status] %}
+        {{ nxt|join('、') if nxt else '无（终态）' }}
+      </p>
+      {% if a.status == 'SUBMITTED' and has_perm('ai.run', cu_role) %}
+        <!-- 启动 AI 预审：三个按钮分别对应 正常 / 字段缺失 / 服务失败 三种 Mock 模式 -->
+        <button class="btn btn-primary" onclick="startAI(this,'normal')">🤖 启动 AI 预审</button>
+        <span style="color:#94a3b8;font-size:12px">降级演示：</span>
+        <button class="btn btn-sm" onclick="startAI(this,'missing')">模拟字段缺失</button>
+        <button class="btn btn-sm" onclick="startAI(this,'fail')">模拟服务失败</button>
+        <div id="ai-loading" style="display:none;margin-top:10px" class="banner banner-info">
+          ⏳ AI 预审运行中，请稍候……（加载中状态演示）
+        </div>
+      {% elif a.status == 'AI_DONE' and has_perm('ai.run', cu_role) %}
+        <form method="post" action="{{ url_for('to_review', aid=a.id) }}">
+  <button class="btn btn-primary" type="submit">进入人工复核</button>
+</form>
+      {% elif a.status == 'SUBMITTED' or a.status == 'AI_DONE' %}
+        <p style="color:#94a3b8;font-size:12px">当前状态由<b>风控专员</b>操作（启动 AI 预审 / 推进复核），您的角色无此权限。</p>
+      {% elif a.status == 'NEED_MORE' %}
+        <a class="btn btn-primary" href="{{ url_for('illegal_demo', aid=a.id) if False else '#' }}"
+           onclick="alert('演示说明：NEED_MORE 状态下，客户补齐材料后由客户经理触发「重新提交」，状态回到 SUBMITTED 再走一遍 AI 预审。MVP 简化此动作为点击下方按钮。');return false;">📖 补件流转说明</a>
+        <form method="post" style="margin-top:8px" action="#">
+          <button class="btn" type="button" disabled>客户补件中…（NEED_MORE → SUBMITTED 由补件动作触发，MVP 未实现补件上传）</button>
+        </form>
+      {% elif a.status == 'APPROVED' %}
+        <p style="color:#059669;font-size:13px">✅ 该申请已通过审批（终态，不允许再变更）</p>
+      {% elif a.status == 'REJECTED' %}
+        <p style="color:#dc2626;font-size:13px">❌ 该申请已拒绝（终态，不允许再变更）</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>人工复核记录（{{ reviews|length }} 条）</h2>
+      {% if reviews %}
+        <div class="timeline">
+        {% for r in reviews %}
+          <div class="tl">
+            <b>{{ r.reviewer_name }}</b>
+            {% if r.conclusion == 'APPROVE' %}<span class="badge b-green">同意</span>
+            {% elif r.conclusion == 'REJECT' %}<span class="badge b-red">拒绝</span>
+            {% else %}<span class="badge b-grey">需补件</span>{% endif %}
+            {% if r.ai_acceptance == 'ACCEPTED' %}<span class="badge b-blue">AI建议·采纳</span>
+            {% elif r.ai_acceptance == 'MODIFIED' %}<span class="badge b-amber">AI建议·修改后采纳</span>
+            {% elif r.ai_acceptance == 'REJECTED' %}<span class="badge b-red">AI建议·不采纳</span>{% endif %}
+            <div>{{ r.opinion }}</div>
+            {% if r.ai_modify_note %}
+              <div style="font-size:12px;color:#64748b">采纳说明：{{ r.ai_modify_note }}</div>
+            {% endif %}
+            <div class="t">{{ r.created_at.strftime('%Y-%m-%d %H:%M') }}</div>
+          </div>
+        {% endfor %}
+        </div>
+      {% else %}
+        <div class="empty-state"><div class="icon">✍️</div><p>还没有人工复核记录</p></div>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <h2>最近操作留痕（审计日志）</h2>
+      <div class="timeline">
+        {% for lg in logs %}
+        <div class="tl">
+          <b>{{ lg.actor }}</b> · {{ lg.action }}
+          <div>{{ lg.detail }}</div>
+          <div class="t">{{ lg.created_at.strftime('%m-%d %H:%M:%S') }}</div>
+        </div>
+        {% else %}
+        <div class="empty-state"><div class="icon">📜</div><p>暂无操作记录</p></div>
+        {% endfor %}
+      </div>
+      <a href="{{ url_for('audit') }}" style="font-size:12px">查看全部审计日志 →</a>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='agent.js') }}"></script>
+<script>
+/* 启动 AI 预审：先显示"加载中"提示（加载状态），再发请求 */
+function startAI(btn, mode) {
+  btn.disabled = true;
+  document.getElementById('ai-loading').style.display = 'block';
+  // 用 fetch 发 POST，等返回后跳转；真实 AI 调用慢的时候这个提示就有意义了
+  fetch('{{ url_for("start_ai", aid=a.id) }}?mode=' + mode, { method: 'POST' })
+    .then(resp => { window.location = resp.url; })   // 跟随后端重定向
+    .catch(() => { alert('网络错误，请重试'); btn.disabled = false; document.getElementById('ai-loading').style.display='none'; });
+}
+
+/* 助手建议 —— 调 Mock API，渲染逻辑在 static/agent.js 里共用 */
+function askAssistant(btn) {
+  AgentUI.askAssist('{{ a.app_no }}',
+                    document.getElementById('agent-pick').value,
+                    document.getElementById('agent-result'),
+                    btn);
+}
+</script>
+{% endblock %}

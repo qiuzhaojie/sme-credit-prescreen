@@ -1,0 +1,117 @@
+{
+  "meta": {
+    "name": "风险预审判定规则",
+    "version": "P-DXD-2026Q3",
+    "note": "依据知识库 KB-01~06/09/12/13 抽象成可执行规则。硬规则能判的走规则，判断不了的才交给模型整理文字；改动这里即等于改了判定口径，不用动代码。"
+  },
+  "limits": {
+    "amount_min": 50,
+    "amount_max": 500,
+    "term_min": 1,
+    "term_max": 60,
+    "_note": "全行受理范围，超出即不受理（与服务端校验同一条红线）"
+  },
+  "industries": {
+    "软件和信息技术服务业": {
+      "level": "ENCOURAGE",
+      "label": "鼓励类",
+      "focus": [
+        "银行流水连续性",
+        "购销合同真实性",
+        "社保缴纳人数与经营规模是否匹配"
+      ],
+      "note": "轻资产运营，无自有厂房不作为否决理由"
+    },
+    "批发和零售业": {
+      "level": "SUPPORT",
+      "label": "适度支持类",
+      "focus": [
+        "存货周转情况",
+        "上下游客户集中度（单一客户销售占比超 50% 需提示集中风险）",
+        "季节性回款周期与备货用途是否匹配"
+      ],
+      "note": "收购季备货类用途要核对购销合同与回款周期"
+    },
+    "纺织业": {
+      "level": "CAUTIOUS",
+      "label": "审慎类",
+      "focus": [
+        "在手订单数量",
+        "应收账款账期",
+        "出口占比（超 60% 需提示汇率与外部需求波动）"
+      ],
+      "note": "受外贸订单波动影响较大，审核从严"
+    }
+  },
+  "industry_default": {
+    "level": "NEUTRAL",
+    "label": "一般类",
+    "focus": [
+      "经营真实性",
+      "还款来源稳定性"
+    ],
+    "note": "知识库未收录该行业分类，按一般类处理，需人工补充行业判断"
+  },
+  "products": {
+    "CREDIT_LOAN": {
+      "name": "小微信用贷",
+      "amount_max": 200,
+      "term_max": 12,
+      "require_materials": []
+    },
+    "TAX_LOAN": {
+      "name": "税易贷",
+      "amount_max": 300,
+      "term_max": 24,
+      "require_materials": [
+        "纳税申报表"
+      ]
+    },
+    "MORTGAGE_LOAN": {
+      "name": "抵押快贷",
+      "amount_max": 500,
+      "term_max": 36,
+      "require_materials": [
+        "抵押物证明"
+      ]
+    }
+  },
+  "material_gap": {
+    "rate_warning": 80,
+    "rate_critical": 60,
+    "_note": "材料完整性低于 80% 提示风险，低于 60% 升级为中风险信号"
+  },
+  "mock_signals": {
+    "_note": "MVP 阶段无真实工商/司法/税务数据源，以下为固定样例信号，页面与报告须标注来源为 Mock，不代表真实结论。接入真实数据源时替换本段即可。",
+    "tax_fluctuation": {
+      "code": "TAX_FLUCTUATION",
+      "level": "MEDIUM",
+      "text": "近 6 个月纳税额波动超过 30%，需核实经营稳定性（Mock 样例信号）"
+    },
+    "litigation": {
+      "code": "LITIGATION_HISTORY",
+      "level": "LOW",
+      "text": "法人近一年无新增涉诉记录（Mock 样例信号）"
+    },
+    "industry_downturn": {
+      "code": "INDUSTRY_DOWNTURN",
+      "level": "MEDIUM",
+      "text": "所属行业近两季度景气度下行，建议关注订单与回款（Mock 样例信号）"
+    }
+  },
+  "confidence": {
+    "base": 0.92,
+    "penalty_high": 0.12,
+    "penalty_medium": 0.05,
+    "penalty_rule_fail": 0.06,
+    "penalty_unknown_industry": 0.08,
+    "floor": 0.55,
+    "human_threshold": 0.8,
+    "_note": "置信度由确定性规则推导，不用随机数，保证同一输入结果可复现"
+  },
+  "signal_levels": {
+    "HIGH": "高",
+    "MEDIUM": "中",
+    "LOW": "低"
+  }
+}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}编辑客户{% endblock %}
+{% block crumb %}企业客户 / 编辑客户{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>编辑企业客户</h1><div class="sub">{{ ent.ent_name }}（ID: {{ ent.id }}）</div></div>
+</div>
+<div class="card" style="max-width:560px">
+  <form method="post">
+    <div class="form-row">
+      <label>企业名称（必填）</label>
+      <input name="ent_name" value="{{ ent.ent_name }}" required>
+    </div>
+    <div class="form-row">
+      <label>统一社会信用代码</label>
+      <input name="credit_code" value="{{ ent.credit_code or '' }}">
+    </div>
+    <div class="form-row">
+      <label>法人代表</label>
+      <input name="legal_rep_name" value="{{ ent.legal_rep_name or '' }}">
+    </div>
+    <div class="form-row">
+      <label>所属行业</label>
+      <input name="industry" value="{{ ent.industry or '' }}">
+    </div>
+    <button class="btn btn-primary" type="submit">保存修改</button>
+    <a class="btn" href="{{ url_for('customers') }}">取消</a>
+  </form>
+</div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}审计日志{% endblock %}
+{% block crumb %}审计日志{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>审计日志</h1></div>
+</div>
+<div class="card">
+  {% if logs %}
+  <table class="tbl">
+    <thead><tr><th>#</th><th>时间</th><th>对象</th><th>操作人</th><th>动作</th><th>详情</th></tr></thead>
+    <tbody>
+      {% for lg in logs %}
+      <tr>
+        <td>{{ lg.id }}</td>
+        <td>{{ lg.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+        <td>{{ lg.entity_type }} #{{ lg.entity_id }}</td>
+        <td><b>{{ lg.actor }}</b></td>
+        <td>
+          {% if lg.action == 'BLOCKED' %}<span class="badge b-red">{{ lg.action }}</span>
+          {% elif lg.action == 'STATUS_CHANGE' %}<span class="badge b-blue">{{ lg.action }}</span>
+          {% else %}<span class="badge b-grey">{{ lg.action }}</span>{% endif %}
+        </td>
+        <td>{{ lg.detail }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state"><div class="icon">📜</div><p>暂无日志，运行 python seed_data.py 导入样例数据</p></div>
+  {% endif %}
+</div>
+{% endblock %}

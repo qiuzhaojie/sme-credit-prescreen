@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}新建授信申请{% endblock %}
+{% block crumb %}我的申请 / 新建申请{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>新建授信申请</h1><div class="sub">创建后状态为「已提交」，可在详情页启动 AI 预审</div></div>
+</div>
+<div class="card" style="max-width:600px">
+  <form method="post">
+    <div class="form-row">
+      <label>选择企业客户（必选）</label>
+      <select name="enterprise_id" required>
+        <option value="">—— 请选择 ——</option>
+        {% for e in enterprises %}
+        <option value="{{ e.id }}">{{ e.ent_name }}（{{ e.legal_rep_name or '法人未登记' }}）</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-row">
+      <label>申请金额（万元，50~500）</label>
+      <input type="number" name="apply_amount" min="50" max="500" value="100" required>
+    </div>
+    <div class="form-row">
+      <label>申请期限（月）</label>
+      <select name="apply_term_months">
+        <option value="6">6 个月</option>
+        <option value="12" selected>12 个月</option>
+        <option value="24">24 个月</option>
+        <option value="36">36 个月</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>贷款用途</label>
+      <input name="purpose" placeholder="如：流动资金周转">
+    </div>
+    <button class="btn btn-primary" type="submit">提交申请</button>
+    <a class="btn" href="{{ url_for('applications') }}">取消</a>
+  </form>
+</div>
+{% endblock %}

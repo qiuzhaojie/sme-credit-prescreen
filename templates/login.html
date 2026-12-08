@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}登录 · 授信智能预审{% endblock %}
+{% block crumb %}登录{% endblock %}
+{% block content %}
+<div style="max-width:420px;margin:60px auto 0">
+  <div class="card">
+    <h1>登录</h1>
+    <div class="sub" style="margin-bottom:16px">请使用行内分配的账号登录系统</div>
+    <form method="post">
+      <div class="form-row">
+        <label>账号</label>
+        <input name="username" placeholder="请输入账号" required autofocus>
+      </div>
+      <div class="form-row">
+        <label>密码</label>
+        <input name="password" type="password" placeholder="请输入密码" required>
+      </div>
+      <button class="btn btn-primary" type="submit" style="width:100%">登 录</button>
+    </form>
+    <p style="font-size:12px;color:#94a3b8;margin-top:14px;line-height:1.7">
+      演示账号（密码均为 123456）：officer01 客户经理 / risk01 风控专员 /
+      approver01 审批人 / admin01 管理员。所有登录动作均记入审计日志。
+    </p>
+  </div>
+</div>
+{% endblock %}

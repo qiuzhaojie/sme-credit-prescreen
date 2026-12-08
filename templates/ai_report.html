@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+{% block title %}AI 预审报告 {{ a.app_no }}{% endblock %}
+{% block crumb %}我的申请 / AI 预审报告{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>AI 预审报告 <span class="badge b-grey">{{ a.app_no }}</span></h1>
+    <div class="sub">{{ a.enterprise.ent_name }} · 报告由 Mock AI 生成（接入真实模型后自动替换）· 当前申请状态：
+      <b>{{ a.status_text() }}</b></div>
+  </div>
+  <a class="btn" href="{{ url_for('application_detail', aid=a.id) }}">← 返回详情</a>
+</div>
+
+{% if not report %}
+  <!-- 情况1：还没跑过 AI -->
+  <div class="banner banner-info">ℹ️ 该申请尚未生成 AI 预审报告。请回到详情页点击「启动 AI 预审」。</div>
+
+{% elif report.status == 'FAILED' %}
+  <!-- 情况2：AI 服务失败（降级演示） -->
+  <div class="banner banner-error">
+    ❌ <b>AI 预审服务失败</b>：{{ report.fail_reason }}<br>
+    页面已降级：不展示任何 AI 结论，申请状态已回退到「已提交」。
+    你可以<a href="{{ url_for('application_detail', aid=a.id) }}">回到详情页重试</a>，
+    或联系客户经理转人工预审。此失败已记入审计日志。
+  </div>
+
+{% else %}
+  {% if report.confidence == None or report.policy_json == None %}
+    <!-- 情况3：AI 返回但字段缺失（降级演示） -->
+    <div class="banner banner-warn">
+      ⚠️ <b>AI 返回不完整</b>：政策匹配 / 置信度字段缺失，相关区块显示为占位。
+      其余字段正常展示，可继续人工复核，但请在意见中注明"AI 结果不完整"。
+    </div>
+  {% endif %}
+
+  <div class="grid-report">
+    <div>
+      <!-- AI-Cap-01 材料完整性 -->
+      <div class="card">
+        <h2>① 材料完整性检查 <span class="badge b-blue">AI-Cap-01</span></h2>
+        {% set integ = report.get_integrity() %}
+        {% if integ %}
+        <table class="tbl">
+          <thead><tr><th>材料类型</th><th>结论</th><th>说明</th></tr></thead>
+          <tbody>
+            {% for it in integ %}
+            <tr>
+              <td>{{ it.material_type }}</td>
+              <td>
+                {% if it.status == 'OK' %}<span class="m-ok">✓ 完整</span>
+                {% elif it.status == 'WARN' %}<span class="m-warn">⚠ 待补签</span>
+                {% else %}<span class="m-miss">✗ 缺失</span>{% endif %}
+              </td>
+              <td>{{ it.note or '—' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <div class="empty-state"><div class="icon">📋</div><p>材料完整性字段缺失</p></div>
+        {% endif %}
+      </div>
+
+      <!-- AI-Cap-03 风险信号 -->
+      <div class="card">
+        <h2>② 风险信号汇总 <span class="badge b-blue">AI-Cap-03</span></h2>
+        {% set risks = report.get_risk() %}
+        {% if risks %}
+          {% for r in risks %}
+          <p style="font-size:13px;padding:6px 0;border-bottom:1px dashed #f1f5f9">
+            {% if r.level == 'HIGH' %}<span class="risk-high">[高风险]</span>
+            {% elif r.level == 'MEDIUM' %}<span class="risk-medium">[中风险]</span>
+            {% else %}<span class="risk-low">[低风险]</span>{% endif %}
+            {{ r.text }}
+          </p>
+          {% endfor %}
+        {% else %}
+          <div class="empty-state"><div class="icon">🛡️</div><p>风险信号字段缺失</p></div>
+        {% endif %}
+      </div>
+
+      <!-- AI-Cap-02 政策匹配（字段缺失时降级显示占位） -->
+      <div class="card">
+        <h2>③ 政策匹配 <span class="badge b-blue">AI-Cap-02</span></h2>
+        {% set policies = report.get_policy() %}
+        {% if policies %}
+          <table class="tbl">
+            <thead><tr><th>产品</th><th>是否命中</th><th>命中理由</th></tr></thead>
+            <tbody>
+            {% for p in policies %}
+              <tr>
+                <td><b>{{ p.product }}</b></td>
+                <td>{% if p.match %}<span class="badge b-green">命中</span>{% else %}<span class="badge b-grey">未命中</span>{% endif %}</td>
+                <td>{{ p.reason }}</td>
+              </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        {% else %}
+          <!-- 字段缺失降级占位 -->
+          <div class="empty-state"><div class="icon">🚫</div><p>政策匹配字段缺失（AI 未返回），请人工补判</p></div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- 右栏：置信度 + 建议 + 红线提示 -->
+    <div>
+      <div class="card">
+        <h2>AI 置信度</h2>
+        {% if report.confidence != None %}
+          {# 说明：这里不用 report.confidence < 0.8 这种写法，
+             HTML 编辑器会把「<」误认成标签开头而报错，
+             改用 Jinja 自带的 lt（小于）测试，效果完全一样。 #}
+          {% set pct = (report.confidence * 100)|int %}
+          {% set is_low = report.confidence is lt 0.8 %}
+          <div class="confidence {{ 'low' if is_low }}">{{ pct }}%</div>
+          <div class="bar"><i class="{{ 'low' if is_low }}" style="width: {{ pct }}%"></i></div>
+          {% if is_low %}
+            <p style="font-size:12px;color:#d97706;margin-top:6px">低于 80%，建议直接转人工预审</p>
+          {% else %}
+            <p style="font-size:12px;color:#64748b;margin-top:6px">置信度 ≥ 80%，可进入人工复核</p>
+          {% endif %}
+        {% else %}
+          <div class="empty-state"><div class="icon">❓</div><p>置信度字段缺失</p></div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <h2>预审建议（AI 生成）</h2>
+        <p style="font-size:13px;line-height:1.8">{{ report.suggestion or '（建议文字缺失）' }}</p>
+      </div>
+
+      <div class="card" style="border-left:3px solid #dc2626">
+        <h2>⚖️ AI 红线提示</h2>
+        <p style="font-size:12px;color:#64748b;line-height:1.8">
+          依据设计约定：AI 报告<b>不包含</b>准入是否通过、综合风险结论、建议授信额度、复核签署这四类字段。
+          最终结论必须在<b>人工复核页</b>由复核人签署，AI 只提供依据与建议。
+        </p>
+        {% if a.status == 'AI_DONE' %}
+          <form method="post" action="{{ url_for('to_review', aid=a.id) }}">
+          <button class="btn btn-primary" type="submit">进入人工复核</button>
+            </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

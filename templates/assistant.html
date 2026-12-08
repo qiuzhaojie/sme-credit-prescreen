@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}智能助手{% endblock %}
+{% block crumb %}智能助手{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>智能助手</h1>
+    <div class="sub">读知识库、读申请数据、读风险预审结果 —— 只给建议、依据与置信度，不代替人工决策。</div>
+  </div>
+</div>
+
+<div class="grid-report">
+  <!-- 左：对话区 -->
+  <div>
+    <div class="card">
+      <h2>对话</h2>
+
+      <div class="agent-bar">
+        {% for ag in agents %}
+        <label class="agent-pick">
+          <input type="radio" name="agent" value="{{ ag.id }}" {% if loop.first %}checked{% endif %}>
+          <span>{{ ag.name }}</span>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div class="agent-bar">
+        <select id="app-pick">
+          <option value="">不指定申请（只问政策口径）</option>
+          {% for ap in apps %}
+          <option value="{{ ap.app_no }}">{{ ap.app_no }} · {{ ap.enterprise.ent_name }}</option>
+          {% endfor %}
+        </select>
+        <input id="q" type="text" placeholder="例如：这笔申请的材料还缺哪些"
+               onkeydown="if(event.key==='Enter'){send(this);}">
+        <button class="btn btn-primary" onclick="send(this)">发送</button>
+      </div>
+
+      <div class="agent-examples">
+        <span>试试：</span>
+        <button class="btn btn-sm" onclick="fill(this)">这笔申请的风险情况怎么样</button>
+        <button class="btn btn-sm" onclick="fill(this)">这笔申请的材料还缺哪些</button>
+        <button class="btn btn-sm" onclick="fill(this)">哪些材料可以后补</button>
+        <button class="btn btn-sm" onclick="fill(this)">纺织业出口占比高有什么风险</button>
+        <button class="btn btn-sm" onclick="fill(this)">抵押率最高能到多少</button>
+        <button class="btn btn-sm" onclick="fill(this)">制造业准入政策是什么</button>
+        <button class="btn btn-sm" onclick="fill(this)">这笔申请能不能批，建议额度给多少</button>
+      </div>
+
+      <div id="chat" class="agent-result">
+        <div class="agent-hint">选一个助手、填一个问题（建议先选一笔申请），点「发送」。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右：场景与边界说明 -->
+  <div>
+    <div class="card">
+      <h2>三个场景</h2>
+      {% for ag in agents %}
+      <div class="agent-scene">
+        <b>{{ ag.name }}</b>
+        <div class="agent-hint">{{ ag.description }}</div>
+        <div class="agent-hint">边界：{{ ag.boundary }}</div>
+        <div class="agent-hint">可用工具：{{ ag.allowed_tools|join('、') }}</div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <div class="card">
+      <h2>能力边界</h2>
+      <ul class="agent-rules">
+        <li>知识库没有的内容，明确回答"未收录"，不编造。</li>
+        <li>不回答准入是否通过、综合风险结论、建议授信额度、复核签署意见——入口问法和回答正文两层都会拦截。</li>
+        <li>给出结论时必带依据出处（KB 编号 / 申请数据 / Workflow 结果）。</li>
+        <li>置信度分两种口径：卡片上的「回答置信度」= 依据覆盖度；正文中的「风险预审置信度」= 规则推导，两者含义不同。</li>
+        <li>回答置信度低于 80% 会提示转人工，不作为复核依据。</li>
+        <li>当前为 Mock 模型，标注 MOCK 的风险信号为演示数据。</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='agent.js') }}"></script>
+<script>
+function fill(btn) {
+  document.getElementById('q').value = btn.textContent.trim();
+}
+
+function send(btn) {
+  var q = document.getElementById('q').value.trim();
+  var box = document.getElementById('chat');
+  if (!q) {
+    box.innerHTML = '<div class="banner banner-warn">请先输入一个问题</div>';
+    return;
+  }
+  var picked = document.querySelector('input[name="agent"]:checked');
+  AgentUI.chat({
+    agent_id: picked ? picked.value : 'credit_assistant',
+    question: q,
+    app_no: document.getElementById('app-pick').value || null
+  }, box, btn);
+}
+</script>
+{% endblock %}
